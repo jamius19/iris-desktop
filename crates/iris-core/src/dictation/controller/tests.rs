@@ -35,8 +35,9 @@ async fn advance(ms: u64) {
     run_current().await;
 }
 
+/// With the microphone open (the test recordings send their first chunk at once).
 fn listening(text: &str) -> DictationState {
-    DictationState::Listening { text: text.into() }
+    DictationState::Listening { text: text.into(), mic_open: true }
 }
 
 fn finalizing(text: &str) -> DictationState {
@@ -219,6 +220,8 @@ struct FakeStt {
     live: bool,
     allows_speed_up: bool,
     wants_segment_ends: bool,
+    /// Before the first pull (checks, connecting).
+    connect: Duration,
     result: SttResult,
     seen: Mutex<Seen>,
 }
@@ -231,6 +234,7 @@ impl FakeStt {
             live: true,
             allows_speed_up: true,
             wants_segment_ends: false,
+            connect: Duration::ZERO,
             result: Box::new(result),
             seen: Mutex::default(),
         }
@@ -273,6 +277,10 @@ impl FakeStt {
 
     fn segment_ends(self) -> Self {
         Self { wants_segment_ends: true, ..self }
+    }
+
+    fn connecting(self, ms: u64) -> Self {
+        Self { connect: Duration::from_millis(ms), ..self }
     }
 
     fn seen(&self) -> MutexGuard<'_, Seen> {
@@ -324,6 +332,7 @@ impl SpeechToTextProvider for FakeStt {
                 seen.timeout = request.timeout;
                 seen.custom_words = Some(request.custom_words);
             }
+            sleep(self.connect).await;
             let mut chunks = 0;
             while let Some(chunk) = audio.next().await? {
                 self.seen().received.push(chunk);
@@ -503,6 +512,39 @@ async fn start_then_stop_finalizes_to_done_then_idle() {
 
     advance(DONE_MS + 1).await;
     assert_eq!(DictationState::Idle, h.state());
+}
+
+/// Desktop: the overlay's dot is gray, and no start sound plays, until the microphone sends its first chunk.
+#[tokio::test(start_paused = true)]
+async fn mic_opens_with_the_first_chunk() {
+    let stt = stt(FakeStt::replying("Hi").connecting(500));
+    let h = Setup::new(stt).build();
+
+    h.controller.start();
+    assert_eq!(DictationState::Listening { text: String::new(), mic_open: false }, h.state());
+    run_current().await;
+    assert_eq!(listening(""), h.state());
+}
+
+/// Desktop: the microphone opens at the start, so the audio recorded while the provider connects is sent once it
+/// pulls, and its levels show meanwhile.
+#[tokio::test(start_paused = true)]
+async fn audio_recorded_while_the_provider_connects_is_kept() {
+    let stt = stt(FakeStt::replying("Hi").rate(16_000).connecting(500));
+    let h = Setup { audio: frames(), level: 0.5, ..Setup::new(stt.clone()) }.build();
+
+    h.controller.start();
+    run_current().await;
+    advance(100).await;
+    assert!(stt.received().is_empty());
+    assert_eq!(vec![0.5], h.levels());
+
+    advance(500).await;
+    h.controller.stop();
+    advance(32).await;
+
+    assert_eq!(done("Hi"), h.state());
+    assert_eq!(range(0..=19), tags(&stt.received()));
 }
 
 #[tokio::test(start_paused = true)]

@@ -30,6 +30,7 @@ use tokio::sync::watch;
 
 use crate::hotkey::{HotkeyEvent, Hotkeys};
 use crate::local::engine::LocalEngine;
+use crate::microphone::Microphone;
 use crate::paste::{self, PasteOptions};
 use crate::providers::Providers;
 use crate::sounds::Sounds;
@@ -98,10 +99,11 @@ impl Dictation {
         let warm_runtime = runtime.handle().clone();
         let (dictation_stats, cleanup_stats) = (statistics.clone(), statistics.clone());
         let final_history = history.clone();
+        let microphone = Microphone::new(audio_settings, Box::new(capture::record));
         let controller = DictationController::new(
             runtime.handle().clone(),
             Deps {
-                audio: Box::new(move |rate| capture::record(&audio_settings.borrow().microphone_device, rate)),
+                audio: Box::new(move |rate| microphone.record(rate)),
                 stt: Box::new(move |s: &Settings| stt_providers.speech_to_text(s)),
                 settings: Box::new(move || session_settings.borrow().clone()),
                 // The stop comes from the coordinator's thread: the warm-up's request needs the runtime.
@@ -154,6 +156,7 @@ impl Dictation {
     async fn follow_state(self) {
         let mut states = self.controller.state();
         let mut cancel_registered = false;
+        let mut feedback_given = false;
         loop {
             let state = states.borrow_and_update().clone();
             // The variant only: never log transcripts.
@@ -163,8 +166,13 @@ impl Dictation {
                 let binding = listening.then(|| self.settings.borrow().shortcut_cancel.clone());
                 self.hotkeys.set_cancel(binding.as_deref());
                 cancel_registered = listening;
+            }
+            // The start sound tells the microphone is open: a session stopped before that plays neither sound.
+            let recording = matches!(state, DictationState::Listening { mic_open: true, .. });
+            if recording != feedback_given {
+                feedback_given = recording;
                 let settings = self.settings.borrow();
-                for step in feedback(listening, &settings) {
+                for step in feedback(recording, &settings) {
                     match step {
                         Feedback::Play(start) => self.sounds.play(start, settings.feedback_volume_percent),
                         Feedback::Duck(duck) => self.sounds.duck(duck),
@@ -201,9 +209,10 @@ enum Feedback {
     Restore,
 }
 
-/// On entering Listening (`listening`) or leaving it. Handy's timing: the start sound on entering, the stop sound on
-/// leaving. Other audio is muted or lowered after the start sound, so it's heard, and put back before the stop sound;
-/// always put back, so turning the setting off mid-dictation still restores.
+/// When the microphone opens in Listening (`listening`), or on leaving Listening after that. Handy's timing: the start
+/// sound on entering, the stop sound on leaving; desktop: entering waits for the microphone. Other audio is muted or
+/// lowered after the start sound, so it's heard, and put back before the stop sound; always put back, so turning the
+/// setting off mid-dictation still restores.
 fn feedback(listening: bool, settings: &Settings) -> Vec<Feedback> {
     let sound = settings.feedback_sounds.then_some(Feedback::Play(listening));
     if listening {

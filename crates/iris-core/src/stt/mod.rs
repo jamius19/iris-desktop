@@ -36,7 +36,8 @@ impl fmt::Display for SttError {
 impl std::error::Error for SttError {}
 
 /// A session's audio for [`SpeechToTextProvider::transcribe`]: PCM16 LE mono chunks at the provider's
-/// [`sample_rate`](SpeechToTextProvider::sample_rate). The first [`next`](AudioSource::next) opens the microphone.
+/// [`sample_rate`](SpeechToTextProvider::sample_rate). The microphone opens at the session's start;
+/// [`next`](AudioSource::next) reads what it recorded meanwhile, then the rest.
 pub trait AudioSource: Send {
     /// The next chunk; `Ok(None)` once the recording ended (stop). An empty chunk is a segment end (only for
     /// providers that [want them](SpeechToTextProvider::wants_segment_ends)). Errors (microphone, "No speech

@@ -86,10 +86,11 @@ like an error leaving; an error or warning replaces the control row's content un
 ### Settings keys
 Android's keys are kept verbatim with the same defaults and validation (`crates/iris-core/src/settings/model.rs`).
 Android-only `bubble_side` / `bubble_y_fraction` are kept and unused. Desktop-only keys (Android keeps them as unknown
-keys): `overlay_position`, `overlay_width_percent`, `microphone_device`, `local_accelerator`, `shortcut_transcribe`,
-`shortcut_cancel`, `shortcut_activation`, `paste_method`, `append_trailing_space`, `restore_clipboard`,
-`paste_delay_ms`, `paste_delay_after_ms`, `feedback_sounds`, `feedback_volume_percent`, `mute_while_recording`,
-`duck_while_recording`, `duck_amount`, `launch_at_startup`, `start_hidden`, `history_enabled`, `history_limit`.
+keys): `overlay_position`, `overlay_width_percent`, `microphone_device`, `keep_microphone_on`, `local_accelerator`,
+`shortcut_transcribe`, `shortcut_cancel`, `shortcut_activation`, `paste_method`, `append_trailing_space`,
+`restore_clipboard`, `paste_delay_ms`, `paste_delay_after_ms`, `feedback_sounds`, `feedback_volume_percent`,
+`mute_while_recording`, `duck_while_recording`, `duck_amount`, `launch_at_startup`, `start_hidden`, `history_enabled`,
+`history_limit`.
 
 ### Backup file (`.irisbackup`, identical to Android's)
 `IRISBKUP` (8) · format version 1 (1) · PBKDF2 iterations, u32 big-endian (4) · salt (16) · nonce (12) — this 41-byte

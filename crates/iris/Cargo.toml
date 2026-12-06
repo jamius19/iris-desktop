@@ -67,6 +67,7 @@ windows-registry.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [build-dependencies]
 slint-build.workspace = true

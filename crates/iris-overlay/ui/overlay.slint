@@ -11,8 +11,9 @@
 // and is centred. Rust sets everything through `iris_overlay::apply`; the host sizes the window and sets `wide-width`.
 //
 // Card per mode:
-// - listening: compact pill (red dot | waveform | ✕). The first live text widens it to `wide-width`, fixed for the
-//   rest of the session (`wide`), shows the timer and opens a panel above it (below it at the top).
+// - listening: compact pill (dot | waveform | ✕); the dot is gray until the microphone is open (`mic-open`), then red
+//   with a pulse ring. The first live text widens it to `wide-width`, fixed for the rest of the session (`wide`),
+//   shows the timer and opens a panel above it (below it at the top).
 // - working: a 44 px circle with a spinner; with text, the panel stays open over a spinner row.
 // Success hides the card as it is (fade, as an error's); hidden, it snaps back to the compact pill for the next show.
 // - error / warning: a red / amber badge with "!" and `message` replace the row's content (the panel above stays).
@@ -31,6 +32,8 @@ export component OverlayWindow inherits Window {
     // The error or warning.
     in property <string> message;
     in property <bool> loading-model;
+    // Listening: the microphone is open (red dot); gray until then.
+    in property <bool> mic-open;
     // Changes per listening session: restarts the timer.
     in property <int> session;
     in property <[float]> levels;
@@ -237,8 +240,8 @@ export component OverlayWindow inherits Window {
             height: root.row-h;
             y: root.top ? 0 : card.height - self.height;
 
-            // Listening: red dot with a pulse ring (Handy's `sdot`).
-            if root.mode == OverlayMode.listening: Rectangle {
+            // Listening: red dot with a pulse ring (Handy's `sdot`) once the microphone is open, gray before.
+            if root.mode == OverlayMode.listening && root.mic-open: Rectangle {
                 property <float> t: mod(animation-tick() / 1ms, 1900) / 1900;
                 width: 8px + 14px * min(1, self.t / 0.7);
                 height: self.width;
@@ -253,8 +256,9 @@ export component OverlayWindow inherits Window {
                 x: (root.row-height - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 border-radius: self.width / 2;
-                background: #D32F2F;
+                background: root.mic-open ? #D32F2F : #9E9E9E;
                 animate width { duration: 250ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+                animate background { duration: 150ms; }
             }
 
             // Working: 270° arc, 900 ms per turn (Android's bubble spinner).

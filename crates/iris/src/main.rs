@@ -14,6 +14,7 @@ mod favicons;
 mod headless;
 mod hotkey;
 mod local;
+mod microphone;
 mod overlay;
 mod paste;
 mod providers;

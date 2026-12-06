@@ -150,7 +150,7 @@ impl DictationController {
         session.stopped_at = None;
         session.cleanup_settings = None;
         self.inner.levels.send_replace(Vec::new());
-        self.inner.state.send_replace(DictationState::Listening { text: String::new() });
+        self.inner.state.send_replace(DictationState::Listening { text: String::new(), mic_open: false });
         let generation = session.generation;
         session.task = Some(self.inner.runtime.spawn(run(self.inner.clone(), generation)));
         true
@@ -161,7 +161,7 @@ impl DictationController {
     pub fn stop(&self) -> bool {
         let mut session = self.inner.lock();
         let text = match &*self.inner.state.borrow() {
-            DictationState::Listening { text } => text.clone(),
+            DictationState::Listening { text, .. } => text.clone(),
             _ => return false,
         };
         session.stopped_at = Some(Instant::now());
@@ -267,6 +267,7 @@ async fn session(inner: Arc<Inner>, generation: u64) -> Result<DictationState, S
     stt.warm_up();
     let model = config.active_stt_model().to_string();
     let rate = stt.sample_rate(&model);
+    let recording = record(&inner, generation, rate);
     let hangover = if stt.live_text(&model) { STREAMING_HANGOVER_MS } else { OFFLINE_HANGOVER_MS };
     let vad = if config.vad_enabled { Some((inner.deps.vad_model)().await) } else { None };
     let gate = vad.map(|vad| SpeechGate::new(rate, hangover, vad, stt.wants_segment_ends()));
@@ -278,7 +279,7 @@ async fn session(inner: Arc<Inner>, generation: u64) -> Result<DictationState, S
         inner: inner.clone(),
         generation,
         rate,
-        recording: None,
+        recording: Some(recording),
         // Keep-alive for a socket while the gate withholds audio (servers may end a stream that gets none).
         keep_alive: gate.is_some() && stt.streams(),
         gate,
@@ -298,7 +299,7 @@ async fn session(inner: Arc<Inner>, generation: u64) -> Result<DictationState, S
     let partials = inner.clone();
     let on_partial = Box::new(move |text: String| {
         partials.publish(generation, |state| match state {
-            DictationState::Listening { .. } => Some(DictationState::Listening { text }),
+            DictationState::Listening { mic_open, .. } => Some(DictationState::Listening { text, mic_open: *mic_open }),
             DictationState::Finalizing { .. } => Some(DictationState::Finalizing { text }),
             _ => None,
         })
@@ -364,13 +365,47 @@ async fn without_fillers(inner: &Inner, text: String, config: &Settings) -> Stri
     remove_filler_words(&text, language.as_deref())
 }
 
-/// The audio a provider pulls: recording starts on the first pull (after the provider's own checks, so a missing
-/// model or key never opens the microphone), runs through the VAD gate, keep-alive and Audio Speed, and ends with the
-/// chunk during which stop was called, so speech up to the stop is kept.
+/// Opens the microphone at the session's start, before the VAD model loads and the provider checks and connects, so
+/// speech from the start waits in the returned recording until the provider pulls it. The first chunk marks the
+/// microphone open (`mic_open`); levels reach the overlay as chunks are read. Dropping the recording releases the
+/// microphone. A missing model or key therefore opens the microphone briefly before the error.
+fn record(inner: &Arc<Inner>, generation: u64, rate: u32) -> Recording {
+    let mut mic = (inner.deps.audio)(rate);
+    let (tx, rx) = mpsc::unbounded_channel();
+    let inner = inner.clone();
+    tokio::spawn(async move {
+        let mut open = false;
+        loop {
+            let chunk = tokio::select! {
+                chunk = mic.recv() => chunk,
+                () = tx.closed() => break,
+            };
+            let Some(chunk) = chunk else { break };
+            if let Ok(chunk) = &chunk {
+                inner.publish(generation, |state| {
+                    let DictationState::Listening { text, .. } = state else { return None };
+                    if !chunk.levels.is_empty() {
+                        inner.levels.send_replace(chunk.levels.clone());
+                    }
+                    (!open).then(|| DictationState::Listening { text: text.clone(), mic_open: true })
+                });
+                open = true;
+            }
+            if tx.send(chunk).is_err() {
+                break;
+            }
+        }
+    });
+    rx
+}
+
+/// The audio a provider pulls from the session's recording: it runs through the VAD gate, keep-alive and Audio Speed,
+/// and ends with the chunk during which stop was called, so speech up to the stop is kept.
 struct SessionAudio {
     inner: Arc<Inner>,
     generation: u64,
     rate: u32,
+    /// None once the audio ended (the microphone is released).
     recording: Option<Recording>,
     gate: Option<SpeechGate>,
     keep_alive: bool,
@@ -393,22 +428,17 @@ impl SessionAudio {
             if self.ended {
                 return Ok(None);
             }
-            let recording = self.recording.get_or_insert_with(|| (self.inner.deps.audio)(self.rate));
-            let Some(chunk) = recording.recv().await else {
+            let chunk = match &mut self.recording {
+                Some(recording) => recording.recv().await,
+                None => None,
+            };
+            let Some(chunk) = chunk else {
                 // The recording ended on its own (e.g. the device went away): as at a stop.
                 self.end()?;
                 continue;
             };
             let chunk = chunk?;
             let stop = self.inner.stopped_at(self.generation);
-            if stop.is_none() && !chunk.levels.is_empty() {
-                self.inner.publish(self.generation, |state| {
-                    if matches!(state, DictationState::Listening { .. }) {
-                        self.inner.levels.send_replace(chunk.levels.clone());
-                    }
-                    None
-                });
-            }
             self.recorded_bytes += chunk.bytes.len() as u64;
             let send = match &mut self.gate {
                 Some(gate) => gate.process(&chunk.bytes),

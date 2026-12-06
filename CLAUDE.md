@@ -58,7 +58,8 @@ cargo test -p iris -- --ignored --test-threads=1`.
   card)), `src/services.rs` (Home checks), `src/favicons.rs`, `src/providers.rs` (Android `AppContainer`: every
   provider, and the one the settings select), `src/dictation.rs` (wires controller, coordinator, hotkeys, cleanup,
   paste, overlay), `src/local/` (Handy's `engine_supervisor` verbatim in `supervisor/`, `engine.rs`, Silero `vad.rs`),
-  `src/capture.rs`, `src/hotkey.rs`, `src/paste/`, `src/overlay/` (host; Windows window / Linux helper client),
+  `src/capture.rs`, `src/microphone.rs` (Keep Microphone On: a kept microphone the next session takes over),
+  `src/hotkey.rs`, `src/paste/`, `src/overlay/` (host; Windows window / Linux helper client),
   `src/cli.rs`, `src/single_instance.rs`, `src/signals.rs`, `src/headless.rs` (`-f`), `src/tray.rs` (+ `ui/tray.slint`),
   `src/autostart.rs`, `src/sounds.rs` (also runs the mute/lower of other audio), `src/system_audio.rs` (the default
   output: Windows COM, Linux tools).

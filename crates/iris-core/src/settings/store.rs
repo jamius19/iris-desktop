@@ -360,6 +360,10 @@ impl Store {
         self.set(keys::APPEND_TRAILING_SPACE, Value::Boolean(enabled))
     }
 
+    pub fn set_keep_microphone_on(&mut self, enabled: bool) -> io::Result<()> {
+        self.set(keys::KEEP_MICROPHONE_ON, Value::Boolean(enabled))
+    }
+
     pub fn set_restore_clipboard(&mut self, enabled: bool) -> io::Result<()> {
         self.set(keys::RESTORE_CLIPBOARD, Value::Boolean(enabled))
     }

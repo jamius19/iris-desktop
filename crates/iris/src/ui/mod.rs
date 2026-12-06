@@ -265,6 +265,7 @@ pub fn refresh(state: &mut AppState) {
     prefs.set_paste_method(settings.paste_method.clone().into());
     prefs.set_append_trailing_space(settings.append_trailing_space);
     prefs.set_restore_clipboard(settings.restore_clipboard);
+    prefs.set_keep_microphone_on(settings.keep_microphone_on);
     prefs.set_paste_delay_ms(settings.paste_delay_ms);
     prefs.set_paste_delay_after_ms(settings.paste_delay_after_ms);
     prefs.set_feedback_sounds(settings.feedback_sounds);
@@ -390,6 +391,7 @@ fn set_bool(state: &mut AppState, key: &str, value: bool) -> SharedString {
         "cleanup_enabled" => store.set_cleanup_enabled(value),
         "append_trailing_space" => store.set_append_trailing_space(value),
         "restore_clipboard" => store.set_restore_clipboard(value),
+        "keep_microphone_on" => store.set_keep_microphone_on(value),
         "feedback_sounds" => store.set_feedback_sounds(value),
         "mute_while_recording" => store.set_mute_while_recording(value),
         "duck_while_recording" => store.set_duck_while_recording(value),
