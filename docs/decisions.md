@@ -381,7 +381,9 @@ Throwaway code stayed in the session scratch directory; none of it is in the rep
 - Finalizing can't be cancelled (as on Android).
 - x86_64 only (Windows and Linux).
 - `directories` ignores `APPDATA`/`LOCALAPPDATA` overrides on Windows: test runs of the app use the real folders.
-- cargo-packager's AppImage step downloads linuxdeploy and AppRun without a hash check (a gap in the tool).
+- cargo-packager's AppImage step downloads linuxdeploy and AppRun without a hash check (a gap in the tool), and
+  linuxdeploy-plugin-appimage from its unpinned `continuous` release. Its appimagetool refuses AppRun at the mode
+  cargo-packager gives it (0764), so `scripts/package.sh` downloads AppRun first with mode 0755 (07/12/2026).
 - Mute or Lower Other Audio: a crash, kill or SIGTERM while listening leaves other audio muted or lowered; a volume
   change made during dictation is overwritten by the restore; if the default output device changes mid-dictation, the
   restore applies to the new device. On Linux, Lower Other Audio sets every channel to the first channel's volume, so

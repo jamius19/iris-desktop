@@ -33,6 +33,16 @@ if ! compgen -G "crates/iris/transcribe-libs/libtranscribe.so*" >/dev/null; then
 fi
 
 cargo deb -p iris --no-build
+# cargo-packager saves the AppRun it downloads with mode 0764, which appimagetool (from linuxdeploy-plugin-appimage's
+# `continuous` release, since 06/11/2026) refuses: other users couldn't run the AppImage. cargo-packager keeps a file
+# that is already there, so download it first (its URL) and make it 0755.
+apprun="${XDG_CACHE_HOME:-$HOME/.cache}/.cargo-packager/AppImage/AppRun-x86_64"
+if [ ! -f "$apprun" ]; then
+    mkdir -p "$(dirname "$apprun")"
+    curl -fsSL --retry 3 -o "$apprun" \
+        https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+fi
+chmod 755 "$apprun"
 # linuxdeploy runs its AppImage plugin, itself an AppImage: no FUSE needed this way.
 APPIMAGE_EXTRACT_AND_RUN=1 cargo packager --release -p iris --formats appimage
 
