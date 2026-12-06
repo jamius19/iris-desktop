@@ -52,6 +52,13 @@ microphone, paste or screen checks), and there was no real Linux desktop (only W
 - [ ] Overlay never takes focus (type in an editor while it shows; click ✕ — the editor keeps the caret); top and
       bottom positions; on the monitor with the cursor (Windows, X11); at 100 % / 150 % / 200 % scaling; two monitors
       with different scales.
+- [ ] Mic-open feedback: on the shortcut the dot shows gray, then turns red as the start sound plays (cloud
+      streaming, upload and on-device providers; a Bluetooth headset); a word spoken as soon as the dot turns red
+      is in the transcript (also on a cold start of a cloud provider or an on-device model); stopping while the dot
+      is gray plays no sound.
+- [ ] Keep Microphone On: a second dictation within 30 s turns the dot red at once; the system's microphone
+      indicator goes off about 30 s after the last dictation, and at once when the switch is turned off or another
+      microphone is picked; off: it goes off right after each dictation.
 - [ ] Overlay states: compact dot + waveform (moves with the voice) + ✕ while listening; the first live text widens
       it smoothly to the Width setting (default 14 % of the screen; timer appears), then the width stays fixed while
       the panel grows up to the Lines setting; the next session starts compact; no flicker or jump of the window;

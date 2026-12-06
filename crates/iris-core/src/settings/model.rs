@@ -149,6 +149,8 @@ pub struct Settings {
     pub overlay_width_percent: i32,
     /// Desktop: the capture device id; "" = system default.
     pub microphone_device: String,
+    /// Desktop: the microphone stays on for 30 s after a dictation, so the next one starts sooner.
+    pub keep_microphone_on: bool,
     /// Desktop: `auto` (GPU when it works) or `cpu`.
     pub local_accelerator: String,
     pub shortcut_transcribe: String,
@@ -397,6 +399,7 @@ pub mod keys {
     pub const OVERLAY_POSITION: &str = "overlay_position";
     pub const OVERLAY_WIDTH_PERCENT: &str = "overlay_width_percent";
     pub const MICROPHONE_DEVICE: &str = "microphone_device";
+    pub const KEEP_MICROPHONE_ON: &str = "keep_microphone_on";
     pub const LOCAL_ACCELERATOR: &str = "local_accelerator";
     pub const SHORTCUT_TRANSCRIBE: &str = "shortcut_transcribe";
     pub const SHORTCUT_CANCEL: &str = "shortcut_cancel";
@@ -546,6 +549,7 @@ pub fn to_settings(values: &Values, stored_secrets: &HashSet<String>) -> Result<
         overlay_position: string_or(values, keys::OVERLAY_POSITION, DEFAULT_OVERLAY_POSITION)?,
         overlay_width_percent: int(values, keys::OVERLAY_WIDTH_PERCENT)?.unwrap_or(DEFAULT_OVERLAY_WIDTH_PERCENT),
         microphone_device: string_or(values, keys::MICROPHONE_DEVICE, "")?,
+        keep_microphone_on: boolean(values, keys::KEEP_MICROPHONE_ON)?.unwrap_or(false),
         local_accelerator: string_or(values, keys::LOCAL_ACCELERATOR, DEFAULT_LOCAL_ACCELERATOR)?,
         shortcut_transcribe: string_or(values, keys::SHORTCUT_TRANSCRIBE, DEFAULT_SHORTCUT_TRANSCRIBE)?,
         shortcut_cancel: string_or(values, keys::SHORTCUT_CANCEL, DEFAULT_SHORTCUT_CANCEL)?,
@@ -795,6 +799,7 @@ mod tests {
         assert_eq!("bottom", settings.overlay_position);
         assert_eq!(14, settings.overlay_width_percent);
         assert_eq!("", settings.microphone_device);
+        assert!(!settings.keep_microphone_on);
         assert_eq!("auto", settings.local_accelerator);
         assert_eq!(if cfg!(windows) { "ctrl+space" } else { "ctrl+alt+space" }, settings.shortcut_transcribe);
         assert_eq!("escape", settings.shortcut_cancel);

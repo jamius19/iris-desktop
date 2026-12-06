@@ -4,7 +4,7 @@
 */
 
 // Desktop-only page: the global shortcut (Handy's hold-or-toggle coordinator), text insertion (Handy's paste
-// settings) and sounds.
+// settings), keeping the microphone on, and sounds.
 
 import { Metrics } from "../theme.slint";
 import { Prefs } from "../globals.slint";
@@ -55,6 +55,15 @@ export component DictationPage inherits PageScaffold {
             record => { Prefs.record-shortcut("cancel"); }
             stop-recording => { Prefs.stop-recording-shortcut(); }
             reset => { Prefs.reset-shortcut("cancel"); }
+        }
+    }
+    Section {
+        title: "Microphone";
+        SwitchRow {
+            title: "Keep Microphone On";
+            subtitle: "Keeps the microphone on for 30 seconds after you dictate, so the next dictation starts sooner.";
+            checked: Prefs.keep-microphone-on;
+            toggled(on) => { self.error = Prefs.set-bool("keep_microphone_on", on); }
         }
     }
     Section {

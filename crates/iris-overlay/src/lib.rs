@@ -46,6 +46,8 @@ pub struct OverlayState {
     pub session: u32,
     /// "Loading model..." in the panel while there is no text yet.
     pub loading_model: bool,
+    /// Listening: the microphone is open (red dot); gray until then.
+    pub mic_open: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,6 +89,7 @@ pub fn apply(window: &OverlayWindow, state: &OverlayState, config: &OverlayConfi
     window.set_wide(is_wide(window.get_wide(), window.get_session() == state.session as i32, state));
     window.set_session(state.session as i32);
     window.set_loading_model(state.loading_model);
+    window.set_mic_open(state.mic_open);
     if window.get_levels().row_count() != BARS {
         set_levels(window, &[0.0; BARS]);
     }
@@ -115,7 +118,7 @@ mod tests {
     use super::*;
 
     fn state(phase: Phase, text: &str, loading_model: bool) -> OverlayState {
-        OverlayState { phase, text: text.into(), message: String::new(), session: 1, loading_model }
+        OverlayState { phase, text: text.into(), message: String::new(), session: 1, loading_model, mic_open: true }
     }
 
     #[test]

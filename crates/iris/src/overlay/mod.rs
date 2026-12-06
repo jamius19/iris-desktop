@@ -107,9 +107,9 @@ impl OverlayHost {
         }
     }
 
-    /// Listening = dot, waveform, timer and ✕ (+ live text); Finalizing = spinner (+ text); Done with a notice
-    /// (warning) and Error = the message in the row under the last live text, then hides; Done and Idle = hide (the
-    /// card fades out as it is).
+    /// Listening = dot (gray until the microphone is open, then red), waveform, timer and ✕ (+ live text);
+    /// Finalizing = spinner (+ text); Done with a notice (warning) and Error = the message in the row under the last
+    /// live text, then hides; Done and Idle = hide (the card fades out as it is).
     pub fn update(&self, state: &DictationState) {
         let inner = &self.inner;
         if *inner.dictation.borrow() == *state {
@@ -118,7 +118,7 @@ impl OverlayHost {
         let new_session = !matches!(*inner.dictation.borrow(), DictationState::Listening { .. });
         // The text shown so far: it stays above a message.
         let live = match &*inner.dictation.borrow() {
-            DictationState::Listening { text } | DictationState::Finalizing { text } => text.clone(),
+            DictationState::Listening { text, .. } | DictationState::Finalizing { text } => text.clone(),
             _ => String::new(),
         };
         *inner.dictation.borrow_mut() = state.clone();
@@ -127,7 +127,7 @@ impl OverlayHost {
                 inner.hide();
                 return;
             }
-            DictationState::Listening { text } => {
+            DictationState::Listening { text, .. } => {
                 if new_session {
                     inner.session.set(inner.session.get().wrapping_add(1));
                     *inner.levels.borrow_mut() = [0.0; BUCKETS];
@@ -195,6 +195,7 @@ impl Inner {
             message: message.to_owned(),
             session: self.session.get(),
             loading_model: phase == Phase::Listening && self.loading_slow.get(),
+            mic_open: matches!(*self.dictation.borrow(), DictationState::Listening { mic_open: true, .. }),
         };
         self.generation.set(self.generation.get() + 1);
         self.overlay.show(&state, &self.config.borrow());
@@ -227,7 +228,7 @@ impl Inner {
 
     fn refresh_listening(&self) {
         let text = match &*self.dictation.borrow() {
-            DictationState::Listening { text } => text.clone(),
+            DictationState::Listening { text, .. } => text.clone(),
             _ => return,
         };
         self.show(Phase::Listening, &text, "");
